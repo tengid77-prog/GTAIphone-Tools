@@ -25,6 +25,9 @@ targets:
       - KeyboardView.swift
     info:
       path: Info.plist
-    settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.gtaiphone.tools.keyboard
+        settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.gtaiphone.tools
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: GTAIphone Tools
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
       APPLICATION_EXTENSION_API_ONLY: YES
