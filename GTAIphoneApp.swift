@@ -1,7 +1,7 @@
 
 import SwiftUI
 
-struct ToolCommand: Identifiable, Codable {
+struct ToolCommand: Identifiable, Codable, Equatable {
     var id = UUID()
     var title: String
     var text: String
@@ -18,6 +18,8 @@ struct GTAIphoneApp: App {
 }
 
 struct ContentView: View {
+    private let storageKey = "savedCommands"
+
     @State private var selectedTab = 0
     @State private var commands: [ToolCommand] = ContentView.loadCommands()
 
@@ -56,6 +58,9 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: commands) { newCommands in
+            saveCommands(newCommands)
+        }
     }
 
     private var header: some View {
@@ -305,6 +310,25 @@ struct ContentView: View {
         }
 
         clearForm()
+    }
+
+    private func saveCommands(_ items: [ToolCommand]) {
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: storageKey)
+        }
+    }
+
+    static func loadCommands() -> [ToolCommand] {
+        if let data = UserDefaults.standard.data(forKey: "savedCommands"),
+           let saved = try? JSONDecoder().decode([ToolCommand].self, from: data) {
+            return saved
+        }
+
+        return [
+            ToolCommand(title: "Report", text: "/report", category: "Админ"),
+            ToolCommand(title: "Admins", text: "/admins", category: "Админ"),
+            ToolCommand(title: "Приветствие", text: "Приветствую!", category: "Быстрый ответ")
+        ]
     }
 
     private func clearForm() {
