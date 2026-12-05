@@ -26,7 +26,22 @@ jobs:
           xcodebuild \
             -project GTAIphoneTools.xcodeproj \
             -scheme GTAIphoneTools \
+            -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/GTAIphoneTools.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload GTAIphoneTools-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTAIphoneTools-unsigned
+          path: GTAIphoneTools-unsigned.ipa
+          if-no-files-found: error
