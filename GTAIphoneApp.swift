@@ -19,11 +19,7 @@ struct GTAIphoneApp: App {
 
 struct ContentView: View {
     @State private var selectedTab = 0
-    @State private var commands: [ToolCommand] = [
-        ToolCommand(title: "Report", text: "/report", category: "Админ"),
-        ToolCommand(title: "Admins", text: "/admins", category: "Админ"),
-        ToolCommand(title: "Приветствие", text: "Приветствую!", category: "Быстрый ответ")
-    ]
+    @State private var commands: [ToolCommand] = ContentView.loadCommands()
 
     private let categories = [
         "Админ", "Обычный", "Fam War",
