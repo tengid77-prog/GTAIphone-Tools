@@ -1,16 +1,12 @@
+
 import UIKit
 
-class KeyboardViewController: UIInputViewController {
+final class KeyboardViewController: UIInputViewController {
 
     private let categories = [
-        "Админ",
-        "Обычный",
-        "Fam War",
-        "Авто репорт",
-        "Быстрый ответ"
+        "Админ", "Обычный", "Fam War",
+        "Авто репорт", "Быстрый ответ"
     ]
-
-    private var selectedCategory = "Админ"
 
     private let commands: [String: [String]] = [
         "Админ": ["/report", "/admins", "/mute", "/jail"],
@@ -28,74 +24,123 @@ class KeyboardViewController: UIInputViewController {
         ]
     ]
 
+    private let bg = UIColor(red: 0.055, green: 0.035, blue: 0.105, alpha: 1)
+    private let panel = UIColor(red: 0.12, green: 0.075, blue: 0.19, alpha: 1)
+    private let red = UIColor(red: 0.95, green: 0.055, blue: 0.16, alpha: 1)
+
+    private var selected = "Админ"
+    private var categoryButtons: [String: UIButton] = [:]
+    private let commandStack = UIStackView()
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupKeyboard()
+        buildKeyboard()
+        refreshCommands()
     }
 
-    private func setupKeyboard() {
-        view.backgroundColor = UIColor(
-            red: 25/255,
-            green: 15/255,
-            blue: 45/255,
-            alpha: 1
-        )
+    private func buildKeyboard() {
+        view.backgroundColor = bg
 
-        let mainStack = UIStackView()
-        mainStack.axis = .vertical
-        mainStack.spacing = 8
-        mainStack.translatesAutoresizingMaskIntoConstraints = false
-
-        view.addSubview(mainStack)
+        let main = UIStackView()
+        main.axis = .vertical
+        main.spacing = 10
+        main.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(main)
 
         NSLayoutConstraint.activate([
-            mainStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 10),
-            mainStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            mainStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-            mainStack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -10)
+            main.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
+            main.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
+            main.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            main.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8)
         ])
 
         let title = UILabel()
-        title.text = "GTAIPHONE TOOLS"
+        title.text = "GTA  IPHONE TOOLS"
         title.textColor = .white
+        title.font = .systemFont(ofSize: 17, weight: .black)
         title.textAlignment = .center
-        title.font = .boldSystemFont(ofSize: 17)
-        mainStack.addArrangedSubview(title)
+        main.addArrangedSubview(title)
 
-        let categoryStack = UIStackView()
-        categoryStack.spacing = 5
-        categoryStack.distribution = .fillEqually
+        let subtitle = UILabel()
+        subtitle.text = "YOUR GAME • YOUR TOOLS"
+        subtitle.textColor = red
+        subtitle.font = .systemFont(ofSize: 9, weight: .bold)
+        subtitle.textAlignment = .center
+        main.addArrangedSubview(subtitle)
+
+        let scroll = UIScrollView()
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.heightAnchor.constraint(equalToConstant: 38).isActive = true
+
+        let categoryRow = UIStackView()
+        categoryRow.axis = .horizontal
+        categoryRow.spacing = 7
+        categoryRow.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(categoryRow)
+
+        NSLayoutConstraint.activate([
+            categoryRow.topAnchor.constraint(equalTo: scroll.topAnchor),
+            categoryRow.bottomAnchor.constraint(equalTo: scroll.bottomAnchor),
+            categoryRow.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
+            categoryRow.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+            categoryRow.heightAnchor.constraint(equalTo: scroll.heightAnchor)
+        ])
 
         for category in categories {
             let button = UIButton(type: .system)
             button.setTitle(category, for: .normal)
             button.setTitleColor(.white, for: .normal)
-            button.titleLabel?.font = .systemFont(ofSize: 10)
-            button.backgroundColor = UIColor.darkGray
-            button.layer.cornerRadius = 8
+            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
+            button.backgroundColor = panel
+            button.layer.cornerRadius = 9
+            button.contentEdgeInsets = UIEdgeInsets(
+                top: 0, left: 10, bottom: 0, right: 10
+            )
 
             button.addAction(UIAction { [weak self] _ in
-                self?.selectedCategory = category
+                self?.selected = category
                 self?.refreshCommands()
             }, for: .touchUpInside)
 
-            categoryStack.addArrangedSubview(button)
+            categoryButtons[category] = button
+            categoryRow.addArrangedSubview(button)
         }
 
-        mainStack.addArrangedSubview(categoryStack)
+        main.addArrangedSubview(scroll)
 
-        let commandStack = UIStackView()
         commandStack.axis = .vertical
-        commandStack.spacing = 6
-        commandStack.tag = 100
-        mainStack.addArrangedSubview(commandStack)
+        commandStack.spacing = 8
+        main.addArrangedSubview(commandStack)
 
-        refreshCommands()
+        let footer = UIStackView()
+        footer.axis = .horizontal
+
+        let hint = UILabel()
+        hint.text = "Нажми — команда появится в чате"
+        hint.textColor = .lightGray
+        hint.font = .systemFont(ofSize: 9)
+
+        let globe = UIButton(type: .system)
+        globe.setTitle("🌐", for: .normal)
+        globe.addTarget(
+            self,
+            action: #selector(switchKeyboard),
+            for: .touchUpInside
+        )
+
+        footer.addArrangedSubview(hint)
+        footer.addArrangedSubview(UIView())
+        footer.addArrangedSubview(globe)
+        main.addArrangedSubview(footer)
+
+        let height = view.heightAnchor.constraint(equalToConstant: 245)
+        height.priority = .defaultHigh
+        height.isActive = true
     }
 
     private func refreshCommands() {
-        guard let commandStack = view.viewWithTag(100) as? UIStackView else {
-            return
+        for (category, button) in categoryButtons {
+            button.backgroundColor = category == selected ? red : panel
         }
 
         commandStack.arrangedSubviews.forEach {
@@ -103,25 +148,49 @@ class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        for command in commands[selectedCategory] ?? [] {
-            let button = UIButton(type: .system)
-            button.setTitle(command, for: .normal)
-            button.setTitleColor(.white, for: .normal)
-            button.backgroundColor = UIColor(
-                red: 0.75,
-                green: 0.05,
-                blue: 0.15,
-                alpha: 1
-            )
-            button.layer.cornerRadius = 9
-            button.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        let items = commands[selected] ?? []
 
-            button.addAction(UIAction { [weak self] _ in
-                self?.textDocumentProxy.insertText(command)
-            }, for: .touchUpInside)
+        for start in stride(from: 0, to: items.count, by: 2) {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 8
+            row.distribution = .fillEqually
 
-            commandStack.addArrangedSubview(button)
+            for index in start..<min(start + 2, items.count) {
+                let command = items[index]
+                let button = UIButton(type: .system)
+
+                button.setTitle(command, for: .normal)
+                button.setTitleColor(.white, for: .normal)
+                button.titleLabel?.font = .systemFont(
+                    ofSize: 12, weight: .bold
+                )
+                button.titleLabel?.numberOfLines = 2
+                button.backgroundColor = panel
+                button.layer.cornerRadius = 11
+                button.layer.borderWidth = 1
+                button.layer.borderColor = red.cgColor
+                button.heightAnchor.constraint(
+                    equalToConstant: 43
+                ).isActive = true
+
+                button.addAction(UIAction { [weak self] _ in
+                    self?.textDocumentProxy.insertText(command)
+                }, for: .touchUpInside)
+
+                row.addArrangedSubview(button)
+            }
+
+            if items.count % 2 == 1 && start + 1 >= items.count {
+                row.addArrangedSubview(UIView())
+            }
+
+            commandStack.addArrangedSubview(row)
         }
+    }
+
+    @objc private func switchKeyboard() {
+        advanceToNextInputMode()
     }
 
     override func textWillChange(_ textInput: UITextInput?) {}
