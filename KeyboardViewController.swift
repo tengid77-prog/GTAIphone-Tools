@@ -1,6 +1,12 @@
 
 import UIKit
 
+private struct KeyboardCommand: Codable {
+    let title: String
+    let text: String
+    let category: String
+}
+
 final class KeyboardViewController: UIInputViewController {
 
     private let categories = [
@@ -8,21 +14,10 @@ final class KeyboardViewController: UIInputViewController {
         "Авто репорт", "Быстрый ответ"
     ]
 
-    private let commands: [String: [String]] = [
-        "Админ": ["/report", "/admins", "/mute", "/jail"],
-        "Обычный": ["/me", "/do", "/try", "/todo"],
-        "Fam War": ["/fam", "/f", "/fw"],
-        "Авто репорт": [
-            "Принято.",
-            "Недостаточно доказательств.",
-            "Нарушений не обнаружено."
-        ],
-        "Быстрый ответ": [
-            "Приветствую!",
-            "Ожидайте.",
-            "Спасибо за обращение."
-        ]
-    ]
+    private let appGroup = "group.com.gtaiphone.tools"
+    private let storageKey = "savedCommands"
+
+    private var commands: [String: [KeyboardCommand]] = [:]
 
     private let bg = UIColor(red: 0.055, green: 0.035, blue: 0.105, alpha: 1)
     private let panel = UIColor(red: 0.12, green: 0.075, blue: 0.19, alpha: 1)
@@ -34,8 +29,28 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        loadCommands()
         buildKeyboard()
         refreshCommands()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        loadCommands()
+        refreshCommands()
+    }
+
+    private func loadCommands() {
+        guard
+            let defaults = UserDefaults(suiteName: appGroup),
+            let data = defaults.data(forKey: storageKey),
+            let saved = try? JSONDecoder().decode([KeyboardCommand].self, from: data)
+        else {
+            commands = [:]
+            return
+        }
+
+        commands = Dictionary(grouping: saved, by: { $0.category })
     }
 
     private func buildKeyboard() {
@@ -160,7 +175,7 @@ final class KeyboardViewController: UIInputViewController {
                 let command = items[index]
                 let button = UIButton(type: .system)
 
-                button.setTitle(command, for: .normal)
+                button.setTitle(command.title, for: .normal)
                 button.setTitleColor(.white, for: .normal)
                 button.titleLabel?.font = .systemFont(
                     ofSize: 12, weight: .bold
@@ -175,7 +190,7 @@ final class KeyboardViewController: UIInputViewController {
                 ).isActive = true
 
                 button.addAction(UIAction { [weak self] _ in
-                    self?.textDocumentProxy.insertText(command)
+                    self?.textDocumentProxy.insertText(command.text)
                 }, for: .touchUpInside)
 
                 row.addArrangedSubview(button)
