@@ -1,0 +1,10 @@
+{
+  "name": "GTAIphone Tools",
+  "short_name": "GTAIphone",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d0e16",
+  "theme_color": "#10111b",
+  "lang": "ru",
+  "description": "Помощник администрации Grand Mobile для iPhone"
+}
