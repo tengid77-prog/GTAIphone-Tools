@@ -1,6 +1,6 @@
-
 import SwiftUI
 
+@main
 struct GTAIphoneApp: App {
     var body: some Scene {
         WindowGroup {
