@@ -19,6 +19,7 @@ struct GTAIphoneApp: App {
 
 struct ContentView: View {
     private let storageKey = "savedCommands"
+    private let appGroup = "group.com.gtaiphone.tools"
 
     @State private var selectedTab = 0
     @State private var commands: [ToolCommand] = ContentView.loadCommands()
@@ -313,13 +314,19 @@ struct ContentView: View {
     }
 
     private func saveCommands(_ items: [ToolCommand]) {
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
+            return
+        }
+
         if let data = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+            defaults.set(data, forKey: storageKey)
         }
     }
 
     static func loadCommands() -> [ToolCommand] {
-        if let data = UserDefaults.standard.data(forKey: "savedCommands"),
+        let defaults = UserDefaults(suiteName: "group.com.gtaiphone.tools")
+
+        if let data = defaults?.data(forKey: "savedCommands"),
            let saved = try? JSONDecoder().decode([ToolCommand].self, from: data) {
             return saved
         }
