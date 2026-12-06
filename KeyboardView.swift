@@ -33,7 +33,7 @@ final class KeyboardView: UIView {
         )
 
         button.backgroundColor = special ? accentColor : keyColor
-        button.layer.cornerRadius = 6
+        button.layer.cornerRadius = 7
         button.layer.borderWidth = 0.7
         button.layer.borderColor = glowColor.withAlphaComponent(0.65).cgColor
 
