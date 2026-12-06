@@ -14,32 +14,31 @@ final class KeyboardViewController: UIInputViewController {
     private let storageKey = "savedCommands"
 
     private let categories = [
-        "Админ",
-        "Обычный",
-        "Fam War",
-        "Быстрый ответ",
-        "Авто репорт"
+        "Обычный", "Админ", "Fam War",
+        "Быстрый ответ", "Авто репорт"
     ]
 
-    private let keyboardDesign = KeyboardView()
+    private let design = KeyboardView()
+    private let mainStack = UIStackView()
+    private let commandStack = UIStackView()
+    private let suggestionStack = UIStackView()
+    private let letterContainer = UIStackView()
 
-    private var selectedCategory = "Обычный"
-    private var selectedLevel = 1
+    private let idButton = UIButton(type: .system)
+    private let levelLabel = UILabel()
+
+    private let checker = UITextChecker()
 
     private var commands: [KeyboardCommand] = []
     private var categoryButtons: [String: UIButton] = [:]
+
+    private var selectedCategory = "Обычный"
+    private var selectedLevel = 1
 
     private var idValue = ""
     private var idEntryMode = false
     private var numberMode = false
     private var shifted = true
-
-    private let idLabel = UILabel()
-    private let suggestionStack = UIStackView()
-    private let commandStack = UIStackView()
-    private let mainStack = UIStackView()
-
-    private let checker = UITextChecker()
 
     private let letters = [
         ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],
@@ -49,7 +48,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private let numbers = [
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-        ["-", "/", ":", ";", "(", ")", "₽", "&", "@", "\""],
+        ["@", "#", "$", "&", "*", "-", "+", "(", ")", "/"],
         ["#+=", ".", ",", "?", "!", "'", "⌫"]
     ]
 
@@ -77,18 +76,18 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-
         loadCommands()
         refreshCommands()
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         updateSuggestions()
+        updateShiftState()
     }
 
     override func textWillChange(_ textInput: UITextInput?) {}
 
-    // MARK: - Загрузка команд
+    // MARK: - Данные
 
     private func loadCommands() {
         guard let defaults = UserDefaults(suiteName: appGroup) else {
@@ -96,8 +95,10 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        let storedLevel = defaults.integer(forKey: "adminLevel")
-        selectedLevel = (1...5).contains(storedLevel) ? storedLevel : 1
+        let level = defaults.integer(forKey: "adminLevel")
+        selectedLevel = (1...5).contains(level) ? level : 1
+
+        levelLabel.text = "LVL \(selectedLevel)"
 
         guard let data = defaults.data(forKey: storageKey) else {
             commands = []
@@ -118,10 +119,10 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    // MARK: - Построение клавиатуры
+    // MARK: - Основной интерфейс
 
     private func buildKeyboard() {
-        view.backgroundColor = keyboardDesign.backgroundColorCustom
+        view.backgroundColor = design.backgroundColorCustom
 
         mainStack.axis = .vertical
         mainStack.spacing = 6
@@ -130,22 +131,10 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(mainStack)
 
         NSLayoutConstraint.activate([
-            mainStack.topAnchor.constraint(
-                equalTo: view.topAnchor,
-                constant: 7
-            ),
-            mainStack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor,
-                constant: 5
-            ),
-            mainStack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor,
-                constant: -5
-            ),
-            mainStack.bottomAnchor.constraint(
-                equalTo: view.bottomAnchor,
-                constant: -5
-            )
+            mainStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 7),
+            mainStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            mainStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            mainStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
         ])
 
         buildHeader()
@@ -156,9 +145,7 @@ final class KeyboardViewController: UIInputViewController {
         buildLetterRows()
         buildBottomRow()
 
-        let height = view.heightAnchor.constraint(
-            equalToConstant: 340
-        )
+        let height = view.heightAnchor.constraint(equalToConstant: 350)
         height.priority = .defaultHigh
         height.isActive = true
     }
@@ -166,66 +153,53 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - Заголовок
 
     private func buildHeader() {
-        let header = UIStackView()
-        header.axis = .horizontal
-        header.alignment = .center
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.alignment = .center
 
         let title = UILabel()
         title.text = "GTAIPHONE TOOLS"
         title.textColor = .white
-        title.font = .systemFont(ofSize: 12, weight: .black)
+        title.font = .systemFont(ofSize: 11, weight: .black)
 
-        let level = UILabel()
-        level.text = "LVL \(selectedLevel)"
-        level.textColor = keyboardDesign.glowColor
-        level.font = .systemFont(ofSize: 9, weight: .bold)
+        levelLabel.text = "LVL \(selectedLevel)"
+        levelLabel.textColor = design.glowColor
+        levelLabel.font = .systemFont(ofSize: 10, weight: .bold)
 
-        header.addArrangedSubview(title)
-        header.addArrangedSubview(UIView())
-        header.addArrangedSubview(level)
+        row.addArrangedSubview(title)
+        row.addArrangedSubview(UIView())
+        row.addArrangedSubview(levelLabel)
 
-        mainStack.addArrangedSubview(header)
+        row.heightAnchor.constraint(equalToConstant: 17).isActive = true
+        mainStack.addArrangedSubview(row)
     }
 
-    // MARK: - Поле ID
+    // MARK: - ID
 
     private func buildIDRow() {
         let row = UIStackView()
         row.axis = .horizontal
         row.spacing = 6
-        row.distribution = .fill
 
-        let idButton = UIButton(type: .system)
         idButton.setTitle("ID: Введи ID игрока", for: .normal)
         idButton.setTitleColor(.white, for: .normal)
-        idButton.titleLabel?.font = .systemFont(
-            ofSize: 11,
-            weight: .bold
-        )
+        idButton.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
         idButton.contentHorizontalAlignment = .left
         idButton.contentEdgeInsets = UIEdgeInsets(
-            top: 0,
-            left: 9,
-            bottom: 0,
-            right: 5
+            top: 0, left: 10, bottom: 0, right: 5
         )
-        idButton.backgroundColor = keyboardDesign.keyColor
+        idButton.backgroundColor = design.keyColor
         idButton.layer.cornerRadius = 7
         idButton.layer.borderWidth = 1
-        idButton.layer.borderColor = keyboardDesign.accentColor.cgColor
+        idButton.layer.borderColor = design.accentColor.cgColor
 
         idButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.idEntryMode = true
             self.numberMode = true
-            self.updateIDLabel()
             self.refreshKeyboardRows()
+            self.updateIDLabel()
         }, for: .touchUpInside)
-
-        idLabel.text = "ID: Введи ID игрока"
-        idLabel.textColor = .white
-        idLabel.font = .systemFont(ofSize: 11, weight: .bold)
-        idLabel.isHidden = true
 
         row.addArrangedSubview(idButton)
 
@@ -234,26 +208,16 @@ final class KeyboardViewController: UIInputViewController {
             self?.updateIDLabel()
         }
 
-        clear.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        clear.widthAnchor.constraint(equalToConstant: 36).isActive = true
         row.addArrangedSubview(clear)
 
+        row.heightAnchor.constraint(equalToConstant: 30).isActive = true
         mainStack.addArrangedSubview(row)
-
-        self.idLabel.isHidden = true
-        self.idLabel.text = ""
-        self.idLabel.accessibilityLabel = "ID игрока"
-        idButton.accessibilityHint = "Нажми, чтобы вводить ID цифрами"
     }
 
     private func updateIDLabel() {
-        // Поле ID отображает введённый номер на самой кнопке.
-        if let row = mainStack.arrangedSubviews.first(where: {
-            $0 is UIStackView
-        }) as? UIStackView,
-           let button = row.arrangedSubviews.first as? UIButton {
-            let value = idValue.isEmpty ? "Введи ID игрока" : idValue
-            button.setTitle("ID: \(value)", for: .normal)
-        }
+        let value = idValue.isEmpty ? "Введи ID игрока" : idValue
+        idButton.setTitle("ID: \(value)", for: .normal)
     }
 
     // MARK: - Категории
@@ -282,19 +246,11 @@ final class KeyboardViewController: UIInputViewController {
             let button = UIButton(type: .system)
             button.setTitle(category, for: .normal)
             button.setTitleColor(.white, for: .normal)
-            button.titleLabel?.font = .systemFont(
-                ofSize: 9,
-                weight: .bold
-            )
-            button.backgroundColor = keyboardDesign.keyColor
+            button.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
+            button.backgroundColor = design.keyColor
             button.layer.cornerRadius = 7
-            button.layer.borderWidth = 1
-            button.layer.borderColor = keyboardDesign.accentColor.cgColor
             button.contentEdgeInsets = UIEdgeInsets(
-                top: 0,
-                left: 9,
-                bottom: 0,
-                right: 9
+                top: 0, left: 9, bottom: 0, right: 9
             )
 
             button.addAction(UIAction { [weak self] _ in
@@ -323,7 +279,7 @@ final class KeyboardViewController: UIInputViewController {
     private func buildCommandsRow() {
         let scroll = UIScrollView()
         scroll.showsHorizontalScrollIndicator = false
-        scroll.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: 32).isActive = true
 
         commandStack.axis = .horizontal
         commandStack.spacing = 6
@@ -344,17 +300,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refreshCommands() {
         for (category, button) in categoryButtons {
-            let active = category == selectedCategory
-
-            button.backgroundColor = active
-                ? keyboardDesign.accentColor
-                : keyboardDesign.keyColor
-
-            button.layer.borderColor = (
-                active
-                ? keyboardDesign.glowColor
-                : keyboardDesign.accentColor
-            ).cgColor
+            button.backgroundColor = category == selectedCategory
+                ? design.accentColor
+                : design.keyColor
         }
 
         commandStack.arrangedSubviews.forEach {
@@ -362,11 +310,11 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        guard selectedCategory != "Обычный" else {
+        if selectedCategory == "Обычный" {
             let label = UILabel()
-            label.text = "Обычная клавиатура"
+            label.text = "Стандартный ввод текста"
             label.textColor = .lightGray
-            label.font = .systemFont(ofSize: 9, weight: .medium)
+            label.font = .systemFont(ofSize: 10)
             commandStack.addArrangedSubview(label)
             return
         }
@@ -376,11 +324,11 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         if items.isEmpty {
-            let empty = UILabel()
-            empty.text = "Нет сохранённых команд"
-            empty.textColor = .lightGray
-            empty.font = .systemFont(ofSize: 9)
-            commandStack.addArrangedSubview(empty)
+            let label = UILabel()
+            label.text = "Нет сохранённых команд"
+            label.textColor = .lightGray
+            label.font = .systemFont(ofSize: 10)
+            commandStack.addArrangedSubview(label)
             return
         }
 
@@ -388,19 +336,11 @@ final class KeyboardViewController: UIInputViewController {
             let button = UIButton(type: .system)
             button.setTitle(command.title, for: .normal)
             button.setTitleColor(.white, for: .normal)
-            button.titleLabel?.font = .systemFont(
-                ofSize: 10,
-                weight: .bold
-            )
-            button.backgroundColor = keyboardDesign.keyColor
+            button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
+            button.backgroundColor = design.keyColor
             button.layer.cornerRadius = 7
-            button.layer.borderWidth = 1
-            button.layer.borderColor = keyboardDesign.glowColor.cgColor
             button.contentEdgeInsets = UIEdgeInsets(
-                top: 0,
-                left: 10,
-                bottom: 0,
-                right: 10
+                top: 0, left: 10, bottom: 0, right: 10
             )
 
             button.addAction(UIAction { [weak self] _ in
@@ -413,7 +353,6 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insertCommand(_ command: KeyboardCommand) {
         var text = command.text
-
         text = text.replacingOccurrences(of: "{Id}", with: idValue)
         text = text.replacingOccurrences(of: "{ID}", with: idValue)
         text = text.replacingOccurrences(of: "{id}", with: idValue)
@@ -422,16 +361,13 @@ final class KeyboardViewController: UIInputViewController {
         updateSuggestions()
     }
 
-    // MARK: - Подсказки
+    // MARK: - Автокоррекция и подсказки
 
     private func buildSuggestions() {
         suggestionStack.axis = .horizontal
         suggestionStack.spacing = 5
         suggestionStack.distribution = .fillEqually
-
-        suggestionStack.heightAnchor.constraint(
-            equalToConstant: 25
-        ).isActive = true
+        suggestionStack.heightAnchor.constraint(equalToConstant: 27).isActive = true
 
         mainStack.addArrangedSubview(suggestionStack)
     }
@@ -443,44 +379,31 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         let context = textDocumentProxy.documentContextBeforeInput ?? ""
-        let parts = context.split(whereSeparator: {
-            $0.isWhitespace || $0.isNewline
-        })
+        let word = String(
+            context.split(whereSeparator: {
+                $0.isWhitespace || $0.isNewline
+            }).last ?? ""
+        )
 
-        guard let lastWord = parts.last, !lastWord.isEmpty else {
-            for _ in 0..<3 {
-                let empty = UILabel()
-                empty.text = ""
-                suggestionStack.addArrangedSubview(empty)
-            }
-            return
-        }
-
-        let word = String(lastWord)
-        let nsWord = word as NSString
-
-        let guesses = checker.guesses(
-            forWordRange: NSRange(location: 0, length: nsWord.length),
-            in: word,
-            language: "ru_RU"
-        ) ?? []
-
-        let suggestions = Array(guesses.prefix(3))
+        let suggestions = suggestionsFor(word)
 
         for index in 0..<3 {
-            let title = index < suggestions.count
-                ? suggestions[index]
-                : (index == 1 ? word : "")
+            let title: String
+
+            if index < suggestions.count {
+                title = suggestions[index]
+            } else if index == 1 {
+                title = word
+            } else {
+                title = ""
+            }
 
             let button = UIButton(type: .system)
             button.setTitle(title, for: .normal)
             button.setTitleColor(.white, for: .normal)
-            button.titleLabel?.font = .systemFont(
-                ofSize: 10,
-                weight: .medium
-            )
-            button.backgroundColor = keyboardDesign.keyColor
-            button.layer.cornerRadius = 5
+            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .medium)
+            button.backgroundColor = design.keyColor
+            button.layer.cornerRadius = 6
 
             if !title.isEmpty && title != word {
                 button.addAction(UIAction { [weak self] _ in
@@ -492,15 +415,30 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func suggestionsFor(_ word: String) -> [String] {
+        guard !word.isEmpty else { return [] }
+
+        let nsWord = word as NSString
+        let range = NSRange(location: 0, length: nsWord.length)
+
+        return checker.guesses(
+            forWordRange: range,
+            in: word,
+            language: "ru_RU"
+        ) ?? []
+    }
+
     private func replaceLastWord(with replacement: String) {
         let context = textDocumentProxy.documentContextBeforeInput ?? ""
-        let parts = context.split(whereSeparator: {
-            $0.isWhitespace || $0.isNewline
-        })
+        let word = String(
+            context.split(whereSeparator: {
+                $0.isWhitespace || $0.isNewline
+            }).last ?? ""
+        )
 
-        guard let lastWord = parts.last else { return }
+        guard !word.isEmpty else { return }
 
-        for _ in lastWord {
+        for _ in word {
             textDocumentProxy.deleteBackward()
         }
 
@@ -508,37 +446,82 @@ final class KeyboardViewController: UIInputViewController {
         updateSuggestions()
     }
 
-    // MARK: - Буквы и цифры
+    private func correctLastWordIfNeeded() {
+        let context = textDocumentProxy.documentContextBeforeInput ?? ""
+        let nsContext = context as NSString
+
+        guard nsContext.length > 0 else { return }
+
+        let range = checker.rangeOfMisspelledWord(
+            in: context,
+            range: NSRange(location: 0, length: nsContext.length),
+            startingAt: 0,
+            wrap: false,
+            language: "ru_RU"
+        )
+
+        guard range.location != NSNotFound,
+              NSMaxRange(range) == nsContext.length else {
+            return
+        }
+
+        let guesses = checker.guesses(
+            forWordRange: range,
+            in: context,
+            language: "ru_RU"
+        ) ?? []
+
+        guard let correction = guesses.first else { return }
+
+        for _ in 0..<range.length {
+            textDocumentProxy.deleteBackward()
+        }
+
+        textDocumentProxy.insertText(correction)
+    }
+
+    // MARK: - Буквы
 
     private func buildLetterRows() {
+        letterContainer.axis = .vertical
+        letterContainer.spacing = 7
+        mainStack.addArrangedSubview(letterContainer)
+
         refreshKeyboardRows()
     }
 
     private func refreshKeyboardRows() {
-        let oldRows = mainStack.arrangedSubviews.filter {
-            $0.accessibilityIdentifier == "keyRow"
-        }
-
-        oldRows.forEach {
-            mainStack.removeArrangedSubview($0)
+        letterContainer.arrangedSubviews.forEach {
+            letterContainer.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
 
         let rows = numberMode ? numbers : letters
 
-        for (rowIndex, keys) in rows.enumerated() {
+        for (index, keys) in rows.enumerated() {
             let row = UIStackView()
             row.axis = .horizontal
             row.spacing = 4
             row.distribution = .fillEqually
-            row.accessibilityIdentifier = "keyRow"
+
+            if !numberMode && index == 1 {
+                row.isLayoutMarginsRelativeArrangement = true
+                row.layoutMargins = UIEdgeInsets(
+                    top: 0, left: 13, bottom: 0, right: 13
+                )
+            }
+
+            if !numberMode && index == 2 {
+                row.isLayoutMarginsRelativeArrangement = true
+                row.layoutMargins = UIEdgeInsets(
+                    top: 0, left: 0, bottom: 0, right: 0
+                )
+            }
 
             for key in keys {
-                let special = [
-                    "⇧", "⌫", "#+="
-                ].contains(key)
+                let special = ["⇧", "⌫", "#+="].contains(key)
 
-                let button = keyboardDesign.createButton(
+                let button = design.createButton(
                     title: displayKey(key),
                     special: special
                 )
@@ -550,11 +533,8 @@ final class KeyboardViewController: UIInputViewController {
                 row.addArrangedSubview(button)
             }
 
-            row.heightAnchor.constraint(
-                equalToConstant: rowIndex == 2 ? 35 : 34
-            ).isActive = true
-
-            mainStack.addArrangedSubview(row)
+            row.heightAnchor.constraint(equalToConstant: 40).isActive = true
+            letterContainer.addArrangedSubview(row)
         }
     }
 
@@ -566,6 +546,21 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         return key
+    }
+
+    private func updateShiftState() {
+        let context = textDocumentProxy.documentContextBeforeInput ?? ""
+
+        let shouldShift = context.isEmpty ||
+            context.last == "." ||
+            context.last == "!" ||
+            context.last == "?" ||
+            context.last == "\n"
+
+        if !idEntryMode && !numberMode && shifted != shouldShift {
+            shifted = shouldShift
+            refreshKeyboardRows()
+        }
     }
 
     private func handleKey(_ key: String) {
@@ -591,23 +586,22 @@ final class KeyboardViewController: UIInputViewController {
 
         default:
             if idEntryMode {
-                if key.count == 1 && key.rangeOfCharacter(
-                    from: .decimalDigits
-                ) != nil {
+                if key.rangeOfCharacter(from: .decimalDigits) != nil {
                     idValue.append(key)
                     updateIDLabel()
                 }
-            } else {
-                let output = shifted ? key.uppercased() : key
-                textDocumentProxy.insertText(output)
-
-                if shifted {
-                    shifted = false
-                    refreshKeyboardRows()
-                }
-
-                updateSuggestions()
+                return
             }
+
+            let output = shifted ? key.uppercased() : key
+            textDocumentProxy.insertText(output)
+
+            if shifted {
+                shifted = false
+                refreshKeyboardRows()
+            }
+
+            updateSuggestions()
         }
     }
 
@@ -619,11 +613,9 @@ final class KeyboardViewController: UIInputViewController {
         row.spacing = 4
         row.distribution = .fillEqually
 
-        let numberButton = makeSpecialButton(
-            numberMode ? "АБВ" : "123"
-        ) { [weak self] in
+        let number = makeSpecialButton("123") { [weak self] in
             guard let self else { return }
-            self.numberMode.toggle()
+            self.numberMode = true
             self.idEntryMode = false
             self.refreshKeyboardRows()
         }
@@ -632,57 +624,55 @@ final class KeyboardViewController: UIInputViewController {
             self?.advanceToNextInputMode()
         }
 
-        let comma = keyboardDesign.createButton(
-            title: ",",
-            special: true
-        )
-        comma.addAction(UIAction { [weak self] _ in
+        let comma = makeSpecialButton(",") { [weak self] in
             self?.textDocumentProxy.insertText(",")
-            self?.updateSuggestions()
-        }, for: .touchUpInside)
-
-        let space = keyboardDesign.createButton(
-            title: "Русский",
-            special: true
-        )
-        space.addAction(UIAction { [weak self] _ in
-            self?.textDocumentProxy.insertText(" ")
-            self?.updateSuggestions()
-        }, for: .touchUpInside)
-
-        let dot = keyboardDesign.createButton(
-            title: ".",
-            special: true
-        )
-        dot.addAction(UIAction { [weak self] _ in
-            self?.textDocumentProxy.insertText(".")
-            self?.updateSuggestions()
-        }, for: .touchUpInside)
-
-        let enter = makeSpecialButton("↵") { [weak self] in
-            self?.textDocumentProxy.insertText("\n")
             self?.updateSuggestions()
         }
 
-        row.addArrangedSubview(numberButton)
+        let space = makeSpecialButton("Русский") { [weak self] in
+            self?.textDocumentProxy.insertText(" ")
+            self?.updateSuggestions()
+        }
+
+        let dot = makeSpecialButton(".") { [weak self] in
+            self?.textDocumentProxy.insertText(".")
+            self?.updateSuggestions()
+        }
+
+        let enter = makeSpecialButton("↵") { [weak self] in
+            guard let self else { return }
+
+            self.correctLastWordIfNeeded()
+            self.textDocumentProxy.insertText("\n")
+            self.updateSuggestions()
+        }
+
+        row.addArrangedSubview(number)
         row.addArrangedSubview(globe)
         row.addArrangedSubview(comma)
         row.addArrangedSubview(space)
         row.addArrangedSubview(dot)
         row.addArrangedSubview(enter)
 
-        row.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        row.heightAnchor.constraint(equalToConstant: 40).isActive = true
         mainStack.addArrangedSubview(row)
+
+        // Автокоррекция также срабатывает при пробеле.
+        space.removeTarget(nil, action: nil, for: .allEvents)
+        space.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+
+            self.correctLastWordIfNeeded()
+            self.textDocumentProxy.insertText(" ")
+            self.updateSuggestions()
+        }, for: .touchUpInside)
     }
 
     private func makeSpecialButton(
         _ title: String,
         action: @escaping () -> Void
     ) -> UIButton {
-        let button = keyboardDesign.createButton(
-            title: title,
-            special: true
-        )
+        let button = design.createButton(title: title, special: true)
 
         button.addAction(UIAction { _ in
             action()
