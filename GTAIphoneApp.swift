@@ -136,17 +136,34 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear {
+            saveAdminLevel(adminLevel)
+        }
         .onChange(of: commands) { newValue in
             saveCommands(newValue)
         }
         .onChange(of: adminLevel) { newValue in
-            UserDefaults(suiteName: appGroup)?
-                .set(newValue, forKey: "adminLevel")
+            saveAdminLevel(newValue)
         }
         .onChange(of: selectedTheme) { newValue in
             UserDefaults(suiteName: appGroup)?
                 .set(newValue, forKey: "selectedTheme")
         }
+    }
+
+    // MARK: - Сохранение уровня администрации
+
+    private func saveAdminLevel(_ level: Int) {
+        guard (1...5).contains(level) else {
+            return
+        }
+
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
+            return
+        }
+
+        defaults.set(level, forKey: "adminLevel")
+        defaults.synchronize()
     }
 
     // MARK: - Фон
@@ -773,6 +790,7 @@ struct ContentView: View {
                         ForEach(1...5, id: \.self) { number in
                             Button {
                                 adminLevel = number
+                                saveAdminLevel(number)
                             } label: {
                                 Text("\(number)")
                                     .font(.system(size: 15, weight: .black))
