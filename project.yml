@@ -10,8 +10,8 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - GTAIphoneApp.swift
-    resources:
-      - Assets.xcassets
+      - path: Assets.xcassets
+        type: folder.assetcatalog
     dependencies:
       - target: GTAIphoneKeyboard
         embed: true
