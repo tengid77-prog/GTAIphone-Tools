@@ -4,16 +4,20 @@
 <dict>
     <key>CFBundleDisplayName</key>
     <string>GTAIphone Keyboard</string>
+
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>
         <string>com.apple.keyboard-service</string>
+
         <key>NSExtensionPrincipalClass</key>
         <string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
+
         <key>NSExtensionAttributes</key>
         <dict>
             <key>PrimaryLanguage</key>
             <string>ru-RU</string>
+
             <key>RequestsOpenAccess</key>
             <true/>
         </dict>
