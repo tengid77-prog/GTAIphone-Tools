@@ -6,6 +6,7 @@ private struct KeyboardCommand: Codable {
     let text: String
     let category: String
     let adminLevel: Int?
+    let specEnabled: Bool?
 }
 
 final class KeyboardViewController: UIInputViewController {
@@ -23,11 +24,14 @@ final class KeyboardViewController: UIInputViewController {
     private let commandStack = UIStackView()
     private let keyboardStack = UIStackView()
 
+    private let specButton = UIButton(type: .system)
+
     private var commands: [KeyboardCommand] = []
     private var categoryButtonMap: [String: UIButton] = [:]
 
     private var selectedCategory = "Все"
     private var selectedLevel = 1
+    private var pendingSpecID = ""
 
     private enum ActiveField {
         case id
@@ -133,6 +137,7 @@ final class KeyboardViewController: UIInputViewController {
         buildFormFields()
         buildCategories()
         buildCommandsRow()
+        buildSpecButton()
         buildKeyboard()
 
         let height = view.heightAnchor.constraint(equalToConstant: 360)
@@ -364,6 +369,26 @@ final class KeyboardViewController: UIInputViewController {
         mainStack.addArrangedSubview(scroll)
     }
 
+    private func buildSpecButton() {
+        specButton.setTitle("ВСТАВИТЬ /sp", for: .normal)
+        specButton.setTitleColor(.white, for: .normal)
+        specButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
+        specButton.backgroundColor = design.accentColor
+        specButton.layer.cornerRadius = 7
+        specButton.isHidden = true
+        specButton.heightAnchor.constraint(equalToConstant: 29).isActive = true
+
+        specButton.addAction(UIAction { [weak self] _ in
+            guard let self, !self.pendingSpecID.isEmpty else { return }
+
+            self.textDocumentProxy.insertText("/sp \(self.pendingSpecID)")
+            self.pendingSpecID = ""
+            self.specButton.isHidden = true
+        }, for: .touchUpInside)
+
+        mainStack.addArrangedSubview(specButton)
+    }
+
     private func refreshCommands() {
         for (category, button) in categoryButtonMap {
             button.backgroundColor = category == selectedCategory
@@ -426,6 +451,18 @@ final class KeyboardViewController: UIInputViewController {
         text = text.replacingOccurrences(of: "{админ}", with: adminName)
 
         textDocumentProxy.insertText(text)
+
+        if command.specEnabled == true && !playerID.isEmpty {
+            pendingSpecID = playerID
+            specButton.setTitle(
+                "ВСТАВИТЬ /sp \(pendingSpecID)",
+                for: .normal
+            )
+            specButton.isHidden = false
+        } else {
+            pendingSpecID = ""
+            specButton.isHidden = true
+        }
     }
 
     private func buildKeyboard() {
