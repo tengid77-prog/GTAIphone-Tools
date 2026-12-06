@@ -31,8 +31,16 @@ targets:
       - KeyboardViewController.swift
       - KeyboardView.swift
     info:
-      path: Info.plist
+      properties:
+        CFBundleDisplayName: GTAIphone Keyboard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).KeyboardViewController"
+          NSExtensionAttributes:
+            PrimaryLanguage: ru-RU
+            RequestsOpenAccess: true
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.gtaiphone.tools.keyboard
       APPLICATION_EXTENSION_API_ONLY: YES
+      GENERATE_INFOPLIST_FILE: YES
       CODE_SIGN_ENTITLEMENTS: GTAIphoneKeyboard.entitlements
