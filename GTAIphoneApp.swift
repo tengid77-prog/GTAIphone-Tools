@@ -67,6 +67,13 @@ struct GTAIphoneApp: App {
 
 struct ContentView: View {
     private let appGroup = "group.com.gtaiphone.tools"
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var keyboardHasLaunched =
+        UserDefaults(suiteName: "group.com.gtaiphone.tools")?
+            .bool(forKey: "keyboardHasLaunched") ?? false
+
     private let categories = [
         "Админ", "Обычный", "Fam War",
         "Авто репорт", "Быстрый ответ"
@@ -110,31 +117,40 @@ struct ContentView: View {
         ZStack {
             background
 
-            VStack(spacing: 0) {
-                if page != .home {
-                    header
-                }
-
-                Group {
-                    switch page {
-                    case .home:
-                        homeScreen
-                    case .keyboard:
-                        keyboardScreen
-                    case .commands:
-                        commandsScreen
-                    case .tracker:
-                        trackerScreen
-                    case .settings:
-                        settingsScreen
+            if keyboardHasLaunched {
+                VStack(spacing: 0) {
+                    if page != .home {
+                        header
                     }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                bottomBar
+                    Group {
+                        switch page {
+                        case .home:
+                            homeScreen
+                        case .keyboard:
+                            keyboardScreen
+                        case .commands:
+                            commandsScreen
+                        case .tracker:
+                            trackerScreen
+                        case .settings:
+                            settingsScreen
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    bottomBar
+                }
+            } else {
+                keyboardSetupScreen
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: scenePhase) { newPhase in
+            if newPhase == .active {
+                checkKeyboardActivation()
+            }
+        }
         .onChange(of: commands) { newValue in
             saveCommands(newValue)
         }
@@ -146,6 +162,66 @@ struct ContentView: View {
             UserDefaults(suiteName: appGroup)?
                 .set(newValue, forKey: "selectedTheme")
         }
+    }
+
+    // MARK: - Активация клавиатуры
+
+    private var keyboardSetupScreen: some View {
+        VStack(spacing: 18) {
+            Spacer()
+
+            logo(size: 85)
+
+            Text("GTAIPHONE TOOLS")
+                .font(.system(size: 23, weight: .black))
+                .foregroundColor(.white)
+
+            Text("АКТИВАЦИЯ КЛАВИАТУРЫ")
+                .font(.system(size: 14, weight: .black))
+                .foregroundColor(b)
+
+            Text("""
+            Чтобы пользоваться приложением, сначала включи GTAIphone Keyboard.
+
+            1. Открой Настройки iPhone.
+            2. Выбери Основные.
+            3. Открой Клавиатура.
+            4. Нажми Клавиатуры.
+            5. Выбери Новые клавиатуры.
+            6. Добавь GTAIphone Keyboard.
+            7. Открой любое поле ввода и запусти нашу клавиатуру.
+            """)
+            .font(.system(size: 12))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(a, b)
+
+            Button {
+                checkKeyboardActivation()
+            } label: {
+                Text("Я включил клавиатуру — проверить")
+                    .font(.system(size: 12, weight: .black))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(15)
+                    .background(a)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+
+            Text("После запуска клавиатуры вернись сюда.")
+                .font(.system(size: 10))
+                .foregroundColor(AppColors.muted)
+
+            Spacer()
+        }
+        .padding(18)
+    }
+
+    private func checkKeyboardActivation() {
+        let defaults = UserDefaults(suiteName: appGroup)
+
+        keyboardHasLaunched =
+            defaults?.bool(forKey: "keyboardHasLaunched") ?? false
     }
 
     // MARK: - Фон
