@@ -1,4 +1,3 @@
-
 import UIKit
 
 private struct KeyboardCommand: Codable {
@@ -128,6 +127,8 @@ final class KeyboardViewController: UIInputViewController {
             }
         } catch {
             commands = []
+            refreshCommands()
+            return
         }
 
         refreshCommands()
