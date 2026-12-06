@@ -31,7 +31,6 @@ targets:
       - KeyboardViewController.swift
       - KeyboardView.swift
     info:
-      path: Info.plist
       properties:
         CFBundleDisplayName: GTAIphone Keyboard
         NSExtension:
