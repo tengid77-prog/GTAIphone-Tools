@@ -137,9 +137,7 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear {
-            saveCommands(commands)
             saveAdminLevel(adminLevel)
-            saveTheme(selectedTheme)
         }
         .onChange(of: commands) { newValue in
             saveCommands(newValue)
@@ -148,54 +146,24 @@ struct ContentView: View {
             saveAdminLevel(newValue)
         }
         .onChange(of: selectedTheme) { newValue in
-            saveTheme(newValue)
+            UserDefaults(suiteName: appGroup)?
+                .set(newValue, forKey: "selectedTheme")
         }
     }
 
-    // MARK: - App Group
+    // MARK: - Сохранение уровня администрации
 
-    private func sharedDefaults() -> UserDefaults? {
-        UserDefaults(suiteName: appGroup)
-    }
-
-    private func saveCommands(_ value: [ToolCommand]) {
-        guard let defaults = sharedDefaults(),
-              let data = try? JSONEncoder().encode(value) else {
+    private func saveAdminLevel(_ level: Int) {
+        guard (1...5).contains(level) else {
             return
         }
 
-        defaults.set(data, forKey: "savedCommands")
-    }
-
-    private func saveAdminLevel(_ level: Int) {
-        guard (1...5).contains(level),
-              let defaults = sharedDefaults() else {
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
             return
         }
 
         defaults.set(level, forKey: "adminLevel")
-    }
-
-    private func saveTheme(_ value: String) {
-        sharedDefaults()?.set(value, forKey: "selectedTheme")
-    }
-
-    private static func loadCommands() -> [ToolCommand] {
-        let defaults = UserDefaults(suiteName: "group.com.gtaiphone.tools")
-
-        if let data = defaults?.data(forKey: "savedCommands"),
-           let saved = try? JSONDecoder().decode([ToolCommand].self, from: data) {
-            return saved
-        }
-
-        return []
-    }
-
-    private static func loadLevel() -> Int {
-        let defaults = UserDefaults(suiteName: "group.com.gtaiphone.tools")
-        let level = defaults?.integer(forKey: "adminLevel") ?? 1
-
-        return (1...5).contains(level) ? level : 1
+        defaults.synchronize()
     }
 
     // MARK: - Фон
@@ -364,10 +332,742 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Остальные экраны
+    // MARK: - Клавиатура
 
-    // ВАЖНО:
-    // Остальная часть интерфейса остаётся в исходном файле.
-    // Для полной замены всего файла нужны исходные строки,
-    // которые не были полностью доступны в предыдущем сообщении.
+    private var keyboardScreen: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 12) {
+                Image(systemName: "keyboard.fill")
+                    .font(.system(size: 42))
+                    .foregroundColor(b)
+
+                Text("КЛАВИАТУРА")
+                    .font(.system(size: 19, weight: .black))
+                    .foregroundColor(.white)
+
+                Text("GTAIphone Keyboard")
+                    .font(.system(size: 11))
+                    .foregroundColor(AppColors.muted)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("КАК ВКЛЮЧИТЬ")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundColor(b)
+
+                    Text("1. Открой настройки iPhone.")
+                    Text("2. Перейди в Основные → Клавиатура.")
+                    Text("3. Нажми «Клавиатуры» → «Новые клавиатуры».")
+                    Text("4. Выбери GTAIphone Keyboard.")
+                    Text("5. Переключай клавиатуру кнопкой 🌐.")
+                }
+                .font(.system(size: 11))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(a, b)
+
+                sectionTitle("ПРЕДПРОСМОТР КОМАНД")
+
+                ForEach(commands.filter {
+                    ($0.adminLevel ?? 1) <= adminLevel
+                }) { command in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(command.title)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+
+                                Text(command.text)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(AppColors.muted)
+                            }
+
+                            Spacer()
+
+                            Text(command.category)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundColor(b)
+                        }
+
+                        if command.specEnabled == true {
+                            Text("Дополнительно: /sp {id}")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.green)
+                        }
+                    }
+                    .card(a, b)
+                }
+            }
+            .padding(15)
+        }
+    }
+
+    // MARK: - Команды
+
+    private var commandsScreen: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle(
+                    editingID == nil ? "СОЗДАТЬ КОМАНДУ" : "ИЗМЕНИТЬ КОМАНДУ"
+                )
+
+                VStack(alignment: .leading, spacing: 9) {
+                    TextField("Название кнопки", text: $commandTitle)
+                        .textFieldStyleCustom()
+
+                    TextField(
+                        "Текст команды или ответа",
+                        text: $commandText,
+                        axis: .vertical
+                    )
+                    .lineLimit(2...5)
+                    .textFieldStyleCustom()
+
+                    Text("ПЕРЕМЕННЫЕ")
+                        .captionStyle(b)
+
+                    HStack(spacing: 6) {
+                        variableButton("{id}")
+                        variableButton("{срок дн./мин.}")
+                        variableButton("{ник адм}")
+                    }
+
+                    Text("Нажми на переменную, чтобы добавить её в текст команды.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+
+                    Text("КАТЕГОРИЯ")
+                        .captionStyle(b)
+
+                    Picker("Категория", selection: $commandCategory) {
+                        ForEach(categories, id: \.self) {
+                            Text($0).tag($0)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.white)
+
+                    Text("УРОВЕНЬ АДМИНИСТРАЦИИ")
+                        .captionStyle(b)
+
+                    HStack {
+                        ForEach(1...5, id: \.self) { number in
+                            Button {
+                                commandLevel = number
+                            } label: {
+                                Text("\(number)")
+                                    .font(.system(size: 14, weight: .black))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(10)
+                                    .background(
+                                        commandLevel == number ? a : AppColors.panel2
+                                    )
+                                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                            }
+                        }
+                    }
+
+                    Toggle(
+                        "После команды подготовить /sp {id}",
+                        isOn: $commandSpecEnabled
+                    )
+                    .font(.system(size: 11, weight: .semibold))
+                    .tint(b)
+
+                    Text("После вставки основной команды появится отдельная кнопка для /sp с тем же ID.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+
+                    Button {
+                        saveCommand()
+                    } label: {
+                        Label(
+                            "Сохранить для клавиатуры",
+                            systemImage: "keyboard"
+                        )
+                        .font(.system(size: 12, weight: .black))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(12)
+                        .background(a)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    if editingID != nil {
+                        Button("Отменить редактирование") {
+                            clearCommandForm()
+                        }
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(AppColors.muted)
+                    }
+                }
+                .card(a, b)
+
+                sectionTitle("МОИ КОМАНДЫ • \(commands.count)")
+
+                if commands.isEmpty {
+                    emptyState("Пока нет команд")
+                }
+
+                ForEach(commands) { command in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(command.title)
+                            .font(.system(size: 13, weight: .black))
+                            .foregroundColor(.white)
+
+                        Text(command.text)
+                            .font(.system(size: 10))
+                            .foregroundColor(AppColors.muted)
+
+                        Text("\(command.category) • Уровень \(command.adminLevel ?? 1)")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(b)
+
+                        if command.specEnabled == true {
+                            Label(
+                                "После команды: /sp {id}",
+                                systemImage: "arrow.turn.down.right"
+                            )
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.green)
+                        }
+
+                        HStack {
+                            Button("Изменить") {
+                                commandTitle = command.title
+                                commandText = command.text
+                                commandCategory = command.category
+                                commandLevel = command.adminLevel ?? 1
+                                commandSpecEnabled = command.specEnabled == true
+                                editingID = command.id
+                            }
+
+                            Spacer()
+
+                            Button("Удалить", role: .destructive) {
+                                commands.removeAll { $0.id == command.id }
+                                saveCommands(commands)
+                            }
+                        }
+                        .font(.system(size: 10, weight: .bold))
+                    }
+                    .card(a, b)
+                }
+            }
+            .padding(15)
+        }
+    }
+
+    private func variableButton(_ value: String) -> some View {
+        Button {
+            commandText += value
+        } label: {
+            Text(value)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white)
+                .padding(8)
+                .frame(maxWidth: .infinity)
+                .background(a)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func saveCommand() {
+        let cleanTitle = commandTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanText = commandText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !cleanTitle.isEmpty, !cleanText.isEmpty else { return }
+
+        var updatedCommands = commands
+
+        if let id = editingID,
+           let index = updatedCommands.firstIndex(where: { $0.id == id }) {
+            updatedCommands[index].title = cleanTitle
+            updatedCommands[index].text = cleanText
+            updatedCommands[index].category = commandCategory
+            updatedCommands[index].adminLevel = commandLevel
+            updatedCommands[index].specEnabled = commandSpecEnabled
+        } else {
+            updatedCommands.append(
+                ToolCommand(
+                    title: cleanTitle,
+                    text: cleanText,
+                    category: commandCategory,
+                    adminLevel: commandLevel,
+                    specEnabled: commandSpecEnabled
+                )
+            )
+        }
+
+        commands = updatedCommands
+        saveCommands(updatedCommands)
+        clearCommandForm()
+    }
+
+    private func clearCommandForm() {
+        commandTitle = ""
+        commandText = ""
+        commandCategory = "Админ"
+        commandLevel = 1
+        commandSpecEnabled = false
+        editingID = nil
+    }
+
+    // MARK: - Чат-трекер
+
+    private var trackerScreen: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 12) {
+                Image(systemName: "chart.bar.xaxis")
+                    .font(.system(size: 42))
+                    .foregroundColor(b)
+
+                Text("ЧАТ-ТРЕКЕР")
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundColor(.white)
+
+                Text("Учёт ответов на репорты")
+                    .font(.system(size: 10))
+                    .foregroundColor(AppColors.muted)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("НИК АДМИНИСТРАТОРА")
+                        .captionStyle(b)
+
+                    TextField("Например: Admin_Name", text: $trackerNickname)
+                        .textFieldStyleCustom()
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
+                    Text("Ник сохраняется автоматически.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+                }
+                .card(a, b)
+
+                VStack(spacing: 10) {
+                    Text("ОБЛАСТЬ ИГРОВОГО ЧАТА")
+                        .captionStyle(b)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    GeometryReader { geometry in
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color.black.opacity(0.8))
+
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text("ПРЕДПРОСМОТР ЧАТА")
+                                    .font(.system(size: 8, weight: .black))
+                                    .foregroundColor(.green)
+
+                                Text("[Репорт] Игрок: Помогите!")
+                                Text("[Админ] \(trackerNickname.isEmpty ? "Admin_Name" : trackerNickname): Принято.")
+                                Text("[Репорт] Игрок: Спасибо!")
+                            }
+                            .font(.system(size: 9))
+                            .foregroundColor(.white.opacity(0.85))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(10)
+
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color.green.opacity(0.13))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .stroke(Color.green, lineWidth: 2)
+                                )
+                                .frame(
+                                    width: min(frameSize.width, geometry.size.width - 12),
+                                    height: min(frameSize.height, geometry.size.height - 12)
+                                )
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                        .font(.system(size: 10, weight: .black))
+                                        .foregroundColor(.black)
+                                        .padding(7)
+                                        .background(Color.green)
+                                        .clipShape(Circle())
+                                        .offset(x: 5, y: 5)
+                                        .gesture(
+                                            DragGesture()
+                                                .onChanged { value in
+                                                    frameSize = CGSize(
+                                                        width: max(120, min(geometry.size.width - 12, 220 + value.translation.width)),
+                                                        height: max(65, min(geometry.size.height - 12, 110 + value.translation.height))
+                                                    )
+                                                }
+                                        )
+                                }
+                                .offset(frameOffset)
+                                .gesture(
+                                    DragGesture()
+                                        .onChanged { value in
+                                            frameOffset = value.translation
+                                        }
+                                )
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .frame(height: 210)
+
+                    Text("Перетаскивай зелёную рамку. Размер меняется за нижний правый угол.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+                }
+                .card(a, b)
+
+                VStack(spacing: 9) {
+                    Text("СЧЁТЧИК ОТВЕТОВ")
+                        .captionStyle(b)
+
+                    Text("\(trackerCount)")
+                        .font(.system(size: 42, weight: .black))
+                        .foregroundColor(.white)
+
+                    Text("ответов отмечено вручную")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            trackerCount += 1
+                        } label: {
+                            Label("+1 ответ", systemImage: "plus.circle.fill")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(11)
+                                .background(Color.green.opacity(0.75))
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+
+                        Button {
+                            trackerCount = 0
+                        } label: {
+                            Label("Сбросить", systemImage: "arrow.counterclockwise")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(11)
+                                .background(AppColors.panel2)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                }
+                .card(a, b)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("СОСТОЯНИЕ ТРЕКЕРА")
+                        .captionStyle(b)
+
+                    Toggle("Включить предпросмотр", isOn: $trackerEnabled)
+                        .tint(.green)
+
+                    Text("Переключатель управляет только предпросмотром внутри приложения. Автоматическое чтение игрового чата пока не реализовано.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+                }
+                .card(a, b)
+            }
+            .padding(15)
+        }
+    }
+
+    // MARK: - Настройки
+
+    private var settingsScreen: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 13) {
+                sectionTitle("УРОВЕНЬ АДМИНИСТРАЦИИ")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Текущий уровень: \(adminLevel)")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+
+                    HStack {
+                        ForEach(1...5, id: \.self) { number in
+                            Button {
+                                adminLevel = number
+                                saveAdminLevel(number)
+                            } label: {
+                                Text("\(number)")
+                                    .font(.system(size: 15, weight: .black))
+                                    .foregroundColor(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(12)
+                                    .background(adminLevel == number ? a : AppColors.panel2)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                    }
+                }
+                .card(a, b)
+
+                sectionTitle("ОФОРМЛЕНИЕ")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(AppTheme.allCases) { item in
+                        Button {
+                            selectedTheme = item.rawValue
+                        } label: {
+                            HStack {
+                                Circle()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [item.first, item.second],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .frame(width: 28, height: 28)
+
+                                Text(item.rawValue)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+
+                                Spacer()
+
+                                if selectedTheme == item.rawValue {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.green)
+                                }
+                            }
+                        }
+                    }
+                }
+                .card(a, b)
+
+                sectionTitle("ИНФОРМАЦИЯ")
+
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("GTAIphone Tools")
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundColor(.white)
+
+                    Text("Помощник для Grand Mobile.")
+                        .font(.system(size: 10))
+                        .foregroundColor(AppColors.muted)
+
+                    Text("Некоторые возможности iOS ограничены системой.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+                }
+                .card(a, b)
+            }
+            .padding(15)
+        }
+    }
+
+    // MARK: - Компоненты интерфейса
+
+    private func logo(size: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.22)
+                .fill(AppColors.panel2)
+
+            RoundedRectangle(cornerRadius: size * 0.22)
+                .stroke(
+                    LinearGradient(
+                        colors: [a, b],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 2
+                )
+
+            Text("G")
+                .font(.system(size: size * 0.65, weight: .black, design: .rounded))
+                .italic()
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [.white, a, b],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        HStack {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(
+                    LinearGradient(
+                        colors: [a, b],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 4, height: 18)
+
+            Text(title)
+                .font(.system(size: 11, weight: .black))
+                .foregroundColor(.white)
+
+            Spacer()
+        }
+    }
+
+    private func feature(
+        _ title: String,
+        _ subtitle: String,
+        _ icon: String,
+        _ target: AppPage
+    ) -> some View {
+        Button {
+            page = target
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundColor(b)
+                    .frame(width: 30)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .black))
+                        .foregroundColor(.white)
+
+                    Text(subtitle)
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .black))
+                    .foregroundColor(b)
+            }
+            .card(a, b)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func emptyState(_ title: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "square.grid.2x2")
+                .font(.system(size: 27))
+                .foregroundColor(b)
+
+            Text(title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .frame(maxWidth: .infinity)
+        .card(a, b)
+    }
+
+    // MARK: - Хранение команд
+
+    private func saveCommands(_ items: [ToolCommand]) {
+        guard
+            let defaults = UserDefaults(suiteName: appGroup),
+            let data = try? JSONEncoder().encode(items)
+        else {
+            return
+        }
+
+        defaults.set(data, forKey: "savedCommands")
+        defaults.synchronize()
+    }
+
+    private static func loadCommands() -> [ToolCommand] {
+        let defaults = UserDefaults(suiteName: "group.com.gtaiphone.tools")
+
+        if let data = defaults?.data(forKey: "savedCommands"),
+           let saved = try? JSONDecoder().decode([ToolCommand].self, from: data) {
+            return saved
+        }
+
+        return [
+            ToolCommand(
+                title: "Report",
+                text: "/report",
+                category: "Админ",
+                adminLevel: 1
+            ),
+            ToolCommand(
+                title: "Admins",
+                text: "/admins",
+                category: "Админ",
+                adminLevel: 1
+            ),
+            ToolCommand(
+                title: "Приветствие",
+                text: "Приветствую! Чем могу помочь?",
+                category: "Быстрый ответ",
+                adminLevel: 1
+            )
+        ]
+    }
+
+    private static func loadLevel() -> Int {
+        let value = UserDefaults(suiteName: "group.com.gtaiphone.tools")?
+            .integer(forKey: "adminLevel") ?? 0
+
+        return (1...5).contains(value) ? value : 1
+    }
+}
+
+// MARK: - Стили
+
+private struct AppCard: ViewModifier {
+    let first: Color
+    let second: Color
+
+    func body(content: Content) -> some View {
+        content
+            .padding(12)
+            .background(
+                LinearGradient(
+                    colors: [
+                        AppColors.panel2.opacity(0.98),
+                        AppColors.panel.opacity(0.98)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(
+                        LinearGradient(
+                            colors: [first, second],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+    }
+}
+
+private extension View {
+    func card(_ first: Color, _ second: Color) -> some View {
+        modifier(AppCard(first: first, second: second))
+    }
+
+    func textFieldStyleCustom() -> some View {
+        self
+            .font(.system(size: 11))
+            .padding(11)
+            .background(AppColors.panel2)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
+    }
+
+    func captionStyle(_ color: Color) -> some View {
+        self
+            .font(.system(size: 9, weight: .black))
+            .tracking(0.5)
+            .foregroundColor(color)
+    }
 }
