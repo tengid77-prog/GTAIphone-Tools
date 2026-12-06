@@ -97,8 +97,6 @@ struct ContentView: View {
 
     @State private var frameOffset = CGSize.zero
     @State private var frameSize = CGSize(width: 220, height: 110)
-    @State private var note = ""
-    @State private var notes: [String] = []
 
     private var theme: AppTheme {
         AppTheme(rawValue: selectedTheme) ?? .purple
@@ -199,7 +197,6 @@ struct ContentView: View {
             }
 
             Spacer()
-
             logo(size: 42)
         }
         .padding(.horizontal, 15)
@@ -288,33 +285,10 @@ struct ContentView: View {
 
                 sectionTitle("ВОЗМОЖНОСТИ")
 
-                feature(
-                    "Клавиатура",
-                    "Быстрые ответы и команды",
-                    "keyboard.fill",
-                    .keyboard
-                )
-
-                feature(
-                    "Мои команды",
-                    "Создание и редактирование",
-                    "square.grid.2x2.fill",
-                    .commands
-                )
-
-                feature(
-                    "Чат-трекер",
-                    "Учёт ответов на репорты",
-                    "chart.bar.fill",
-                    .tracker
-                )
-
-                feature(
-                    "Настройки",
-                    "Уровень и оформление",
-                    "gearshape.fill",
-                    .settings
-                )
+                feature("Клавиатура", "Быстрые ответы и команды", "keyboard.fill", .keyboard)
+                feature("Мои команды", "Создание и редактирование", "square.grid.2x2.fill", .commands)
+                feature("Чат-трекер", "Учёт ответов на репорты", "chart.bar.fill", .tracker)
+                feature("Настройки", "Уровень и оформление", "gearshape.fill", .settings)
 
                 HStack {
                     Image(systemName: "gamecontroller.fill")
@@ -422,6 +396,19 @@ struct ContentView: View {
                     .lineLimit(2...5)
                     .textFieldStyleCustom()
 
+                    Text("ПЕРЕМЕННЫЕ")
+                        .captionStyle(b)
+
+                    HStack(spacing: 6) {
+                        variableButton("{id}")
+                        variableButton("{срок дн./мин.}")
+                        variableButton("{ник адм}")
+                    }
+
+                    Text("Нажми на переменную, чтобы добавить её в текст команды.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+
                     Text("КАТЕГОРИЯ")
                         .captionStyle(b)
 
@@ -458,8 +445,8 @@ struct ContentView: View {
                         saveCommand()
                     } label: {
                         Label(
-                            editingID == nil ? "Добавить команду" : "Сохранить",
-                            systemImage: "plus.circle.fill"
+                            "Сохранить для клавиатуры",
+                            systemImage: "keyboard"
                         )
                         .font(.system(size: 12, weight: .black))
                         .foregroundColor(.white)
@@ -512,6 +499,7 @@ struct ContentView: View {
 
                             Button("Удалить", role: .destructive) {
                                 commands.removeAll { $0.id == command.id }
+                                saveCommands(commands)
                             }
                         }
                         .font(.system(size: 10, weight: .bold))
@@ -523,20 +511,37 @@ struct ContentView: View {
         }
     }
 
+    private func variableButton(_ value: String) -> some View {
+        Button {
+            commandText += value
+        } label: {
+            Text(value)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white)
+                .padding(8)
+                .frame(maxWidth: .infinity)
+                .background(a)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func saveCommand() {
         let cleanTitle = commandTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanText = commandText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !cleanTitle.isEmpty, !cleanText.isEmpty else { return }
 
+        var updatedCommands = commands
+
         if let id = editingID,
-           let index = commands.firstIndex(where: { $0.id == id }) {
-            commands[index].title = cleanTitle
-            commands[index].text = cleanText
-            commands[index].category = commandCategory
-            commands[index].adminLevel = commandLevel
+           let index = updatedCommands.firstIndex(where: { $0.id == id }) {
+            updatedCommands[index].title = cleanTitle
+            updatedCommands[index].text = cleanText
+            updatedCommands[index].category = commandCategory
+            updatedCommands[index].adminLevel = commandLevel
         } else {
-            commands.append(
+            updatedCommands.append(
                 ToolCommand(
                     title: cleanTitle,
                     text: cleanText,
@@ -546,6 +551,8 @@ struct ContentView: View {
             )
         }
 
+        commands = updatedCommands
+        saveCommands(updatedCommands)
         clearCommandForm()
     }
 
@@ -908,9 +915,12 @@ struct ContentView: View {
         guard
             let defaults = UserDefaults(suiteName: appGroup),
             let data = try? JSONEncoder().encode(items)
-        else { return }
+        else {
+            return
+        }
 
         defaults.set(data, forKey: "savedCommands")
+        defaults.synchronize()
     }
 
     private static func loadCommands() -> [ToolCommand] {
