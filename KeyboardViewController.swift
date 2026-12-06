@@ -1,3 +1,4 @@
+
 import UIKit
 
 private struct KeyboardCommand: Codable {
@@ -98,7 +99,6 @@ final class KeyboardViewController: UIInputViewController {
 
         defaults.synchronize()
 
-        // Чтение уровня администрации
         if let storedValue = defaults.object(forKey: "adminLevel") {
             var level: Int?
 
@@ -121,7 +121,6 @@ final class KeyboardViewController: UIInputViewController {
             levelLabel.text = "LVL ?"
         }
 
-        // Загрузка сохранённых команд
         guard let data = defaults.data(forKey: storageKey) else {
             commands = []
             refreshCommands()
@@ -183,7 +182,7 @@ final class KeyboardViewController: UIInputViewController {
         buildSpecButton()
         buildKeyboard()
 
-        let height = view.heightAnchor.constraint(equalToConstant: 360)
+        let height = view.heightAnchor.constraint(equalToConstant: 320)
         height.priority = .defaultHigh
         height.isActive = true
     }
