@@ -74,6 +74,8 @@ struct ContentView: View {
         UserDefaults(suiteName: "group.com.gtaiphone.tools")?
             .bool(forKey: "keyboardHasLaunched") ?? false
 
+    @State private var showKeyboardNotDetectedAlert = false
+
     private let categories = [
         "Админ", "Обычный", "Fam War",
         "Авто репорт", "Быстрый ответ"
@@ -146,6 +148,20 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .alert(
+            "Клавиатура пока не обнаружена",
+            isPresented: $showKeyboardNotDetectedAlert
+        ) {
+            Button("Понятно", role: .cancel) { }
+        } message: {
+            Text("""
+            Убедись, что GTAIphone Keyboard добавлена в настройки.
+
+            Открой «Заметки», нажми на поле ввода и переключись на GTAIphone Keyboard кнопкой 🌐.
+
+            Затем вернись в приложение и нажми «Проверить» ещё раз.
+            """)
+        }
         .onChange(of: scenePhase) { newPhase in
             if newPhase == .active {
                 checkKeyboardActivation()
@@ -218,10 +234,22 @@ struct ContentView: View {
     }
 
     private func checkKeyboardActivation() {
-        let defaults = UserDefaults(suiteName: appGroup)
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
+            keyboardHasLaunched = false
+            showKeyboardNotDetectedAlert = true
+            return
+        }
 
-        keyboardHasLaunched =
-            defaults?.bool(forKey: "keyboardHasLaunched") ?? false
+        defaults.synchronize()
+
+        if defaults.bool(forKey: "keyboardHasLaunched") {
+            keyboardHasLaunched = true
+            page = .home
+            showKeyboardNotDetectedAlert = false
+        } else {
+            keyboardHasLaunched = false
+            showKeyboardNotDetectedAlert = true
+        }
     }
 
     // MARK: - Фон
