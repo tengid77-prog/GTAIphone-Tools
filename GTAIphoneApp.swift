@@ -138,6 +138,7 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             saveAdminLevel(adminLevel)
+            saveCommands(commands)
         }
         .onChange(of: commands) { newValue in
             saveCommands(newValue)
