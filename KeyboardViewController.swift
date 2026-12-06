@@ -1,3 +1,4 @@
+
 import UIKit
 
 private struct KeyboardCommand: Codable {
@@ -31,6 +32,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private var selectedCategory = "Все"
     private var selectedLevel = 1
+    private var levelAvailable = false
     private var pendingSpecID = ""
 
     private enum ActiveField {
@@ -54,9 +56,9 @@ final class KeyboardViewController: UIInputViewController {
     private let levelLabel = UILabel()
 
     private let letters = [
-        ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],
-        ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"],
-        ["⇧", "я", "ч", "с", "м", "и", "т", "ь", "б", "ю", "⌫"]
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"]
     ]
 
     private let digits = [
@@ -86,6 +88,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func reloadSharedData() {
         guard let defaults = UserDefaults(suiteName: appGroup) else {
+            levelAvailable = false
+            levelLabel.text = "LVL ?"
             commands = []
             refreshCommands()
             return
@@ -93,9 +97,15 @@ final class KeyboardViewController: UIInputViewController {
 
         defaults.synchronize()
 
-        let level = defaults.integer(forKey: "adminLevel")
-        selectedLevel = (1...5).contains(level) ? level : 1
-        levelLabel.text = "LVL \(selectedLevel)"
+        if let storedLevel = defaults.object(forKey: "adminLevel") as? Int,
+           (1...5).contains(storedLevel) {
+            selectedLevel = storedLevel
+            levelAvailable = true
+            levelLabel.text = "LVL \(storedLevel)"
+        } else {
+            levelAvailable = false
+            levelLabel.text = "LVL ?"
+        }
 
         guard let data = defaults.data(forKey: storageKey) else {
             commands = []
@@ -104,11 +114,17 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         do {
-            commands = try JSONDecoder().decode(
+            let savedCommands = try JSONDecoder().decode(
                 [KeyboardCommand].self,
                 from: data
-            ).filter {
-                ($0.adminLevel ?? 1) <= selectedLevel
+            )
+
+            if levelAvailable {
+                commands = savedCommands.filter {
+                    ($0.adminLevel ?? 1) <= selectedLevel
+                }
+            } else {
+                commands = savedCommands
             }
         } catch {
             commands = []
@@ -155,7 +171,7 @@ final class KeyboardViewController: UIInputViewController {
         title.textColor = .white
         title.font = .systemFont(ofSize: 11, weight: .black)
 
-        levelLabel.text = "LVL \(selectedLevel)"
+        levelLabel.text = levelAvailable ? "LVL \(selectedLevel)" : "LVL ?"
         levelLabel.textColor = design.glowColor
         levelLabel.font = .systemFont(ofSize: 10, weight: .bold)
 
@@ -575,11 +591,18 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildLetterKeyboard() {
-        for keys in letters {
+        for (index, keys) in letters.enumerated() {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = 3
+            row.spacing = 4
             row.distribution = .fillEqually
+
+            if index == 1 {
+                row.layoutMargins = UIEdgeInsets(
+                    top: 0, left: 12, bottom: 0, right: 12
+                )
+                row.isLayoutMarginsRelativeArrangement = true
+            }
 
             for key in keys {
                 let title = key == "⇧" || key == "⌫"
@@ -619,7 +642,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.refreshKeyboard()
         }, for: .touchUpInside)
 
-        let space = design.createButton(title: "Пробел", special: true)
+        let space = design.createButton(title: "Space", special: true)
         space.addAction(UIAction { [weak self] _ in
             self?.adminName.append(" ")
             self?.refreshFields()
