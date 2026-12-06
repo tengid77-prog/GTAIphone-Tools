@@ -14,7 +14,7 @@ final class KeyboardViewController: UIInputViewController {
     private let storageKey = "savedCommands"
 
     private let categories = [
-        "Обычный", "Админ", "Fam War",
+        "Все", "Админ", "Обычный", "Fam War",
         "Быстрый ответ", "Авто репорт"
     ]
 
@@ -22,12 +22,11 @@ final class KeyboardViewController: UIInputViewController {
     private let mainStack = UIStackView()
     private let commandStack = UIStackView()
     private let keyboardStack = UIStackView()
-    private let categoryButtons: [String: UIButton] = [:]
 
     private var commands: [KeyboardCommand] = []
     private var categoryButtonMap: [String: UIButton] = [:]
 
-    private var selectedCategory = "Обычный"
+    private var selectedCategory = "Все"
     private var selectedLevel = 1
 
     private enum ActiveField {
@@ -41,7 +40,6 @@ final class KeyboardViewController: UIInputViewController {
     private var playerID = ""
     private var duration = ""
     private var adminName = ""
-
     private var durationUnit = "дн."
     private var shifted = true
 
@@ -66,33 +64,30 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        loadCommands()
         buildInterface()
-        refreshCommands()
+        reloadSharedData()
         refreshFields()
         refreshKeyboard()
     }
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        loadCommands()
-        refreshCommands()
-    }
-
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        loadCommands()
-        refreshCommands()
+        reloadSharedData()
     }
 
-    // MARK: - Данные
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        reloadSharedData()
+    }
 
-    private func loadCommands() {
+    private func reloadSharedData() {
         guard let defaults = UserDefaults(suiteName: appGroup) else {
             commands = []
+            refreshCommands()
             return
         }
+
+        defaults.synchronize()
 
         let level = defaults.integer(forKey: "adminLevel")
         selectedLevel = (1...5).contains(level) ? level : 1
@@ -100,24 +95,23 @@ final class KeyboardViewController: UIInputViewController {
 
         guard let data = defaults.data(forKey: storageKey) else {
             commands = []
+            refreshCommands()
             return
         }
 
         do {
-            let saved = try JSONDecoder().decode(
+            commands = try JSONDecoder().decode(
                 [KeyboardCommand].self,
                 from: data
-            )
-
-            commands = saved.filter {
+            ).filter {
                 ($0.adminLevel ?? 1) <= selectedLevel
             }
         } catch {
             commands = []
         }
-    }
 
-    // MARK: - Интерфейс
+        refreshCommands()
+    }
 
     private func buildInterface() {
         view.backgroundColor = design.backgroundColorCustom
@@ -168,8 +162,6 @@ final class KeyboardViewController: UIInputViewController {
         mainStack.addArrangedSubview(row)
     }
 
-    // MARK: - Поля формы
-
     private func buildFormFields() {
         let firstRow = UIStackView()
         firstRow.axis = .horizontal
@@ -216,6 +208,7 @@ final class KeyboardViewController: UIInputViewController {
             guard let self else { return }
             self.durationUnit = self.durationUnit == "дн." ? "мин." : "дн."
             self.durationUnitButton.setTitle(self.durationUnit, for: .normal)
+            self.refreshFields()
         }, for: .touchUpInside)
 
         durationUnitButton.widthAnchor.constraint(equalToConstant: 55).isActive = true
@@ -233,7 +226,6 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
 
         generateButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
-
         firstRow.heightAnchor.constraint(equalToConstant: 31).isActive = true
         secondRow.heightAnchor.constraint(equalToConstant: 31).isActive = true
 
@@ -262,27 +254,18 @@ final class KeyboardViewController: UIInputViewController {
         )
 
         durationButton.setTitle(
-            duration.isEmpty
-                ? "Срок: не указан"
-                : "Срок: \(duration) \(durationUnit)",
+            duration.isEmpty ? "Срок: не указан" : "Срок: \(duration) \(durationUnit)",
             for: .normal
         )
 
         adminButton.setTitle(
-            adminName.isEmpty
-                ? "Админ: не указан"
-                : "Админ: \(adminName)",
+            adminName.isEmpty ? "Админ: не указан" : "Админ: \(adminName)",
             for: .normal
         )
 
-        idButton.backgroundColor = activeField == .id
-            ? design.accentColor : design.keyColor
-
-        durationButton.backgroundColor = activeField == .duration
-            ? design.accentColor : design.keyColor
-
-        adminButton.backgroundColor = activeField == .admin
-            ? design.accentColor : design.keyColor
+        idButton.backgroundColor = activeField == .id ? design.accentColor : design.keyColor
+        durationButton.backgroundColor = activeField == .duration ? design.accentColor : design.keyColor
+        adminButton.backgroundColor = activeField == .admin ? design.accentColor : design.keyColor
     }
 
     private func generateForm() {
@@ -304,19 +287,16 @@ final class KeyboardViewController: UIInputViewController {
             parts.append("| \(adminName)")
         }
 
-        let result = parts.joined(separator: " ")
-        textDocumentProxy.insertText(result + " ")
+        textDocumentProxy.insertText(parts.joined(separator: " ") + " ")
 
         playerID = ""
         duration = ""
         adminName = ""
-
         activeField = .id
+
         refreshFields()
         refreshKeyboard()
     }
-
-    // MARK: - Категории
 
     private func buildCategories() {
         let scroll = UIScrollView()
@@ -362,8 +342,6 @@ final class KeyboardViewController: UIInputViewController {
         mainStack.addArrangedSubview(scroll)
     }
 
-    // MARK: - Команды
-
     private func buildCommandsRow() {
         let scroll = UIScrollView()
         scroll.showsHorizontalScrollIndicator = false
@@ -398,14 +376,12 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         let items = commands.filter {
-            $0.category == selectedCategory
+            selectedCategory == "Все" || $0.category == selectedCategory
         }
 
-        if selectedCategory == "Обычный" || items.isEmpty {
+        if items.isEmpty {
             let label = UILabel()
-            label.text = selectedCategory == "Обычный"
-                ? "Форма наказания и обычный ввод"
-                : "Нет сохранённых команд"
+            label.text = "Нет сохранённых команд"
             label.textColor = .lightGray
             label.font = .systemFont(ofSize: 10)
             commandStack.addArrangedSubview(label)
@@ -433,23 +409,29 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insertCommand(_ command: KeyboardCommand) {
         var text = command.text
+
         text = text.replacingOccurrences(of: "{Id}", with: playerID)
         text = text.replacingOccurrences(of: "{ID}", with: playerID)
         text = text.replacingOccurrences(of: "{id}", with: playerID)
+
+        text = text.replacingOccurrences(
+            of: "{срок дн./мин.}",
+            with: duration.isEmpty ? "" : "\(duration) \(durationUnit)"
+        )
         text = text.replacingOccurrences(of: "{Срок}", with: duration)
+        text = text.replacingOccurrences(of: "{срок}", with: duration)
+
+        text = text.replacingOccurrences(of: "{ник адм}", with: adminName)
         text = text.replacingOccurrences(of: "{Админ}", with: adminName)
+        text = text.replacingOccurrences(of: "{админ}", with: adminName)
 
         textDocumentProxy.insertText(text)
     }
-
-    // MARK: - Клавиатура
 
     private func buildKeyboard() {
         keyboardStack.axis = .vertical
         keyboardStack.spacing = 5
         mainStack.addArrangedSubview(keyboardStack)
-
-        refreshKeyboard()
     }
 
     private func refreshKeyboard() {
@@ -530,14 +512,9 @@ final class KeyboardViewController: UIInputViewController {
             } else {
                 activeField = .id
             }
-
             refreshKeyboard()
 
         default:
-            guard key.rangeOfCharacter(from: .decimalDigits) != nil else {
-                return
-            }
-
             switch activeField {
             case .id:
                 playerID.append(key)
@@ -553,19 +530,15 @@ final class KeyboardViewController: UIInputViewController {
 
     private func clearActiveField() {
         switch activeField {
-        case .id:
-            playerID = ""
-        case .duration:
-            duration = ""
-        case .admin:
-            adminName = ""
+        case .id: playerID = ""
+        case .duration: duration = ""
+        case .admin: adminName = ""
         }
-
         refreshFields()
     }
 
     private func buildLetterKeyboard() {
-        for (index, keys) in letters.enumerated() {
+        for keys in letters {
             let row = UIStackView()
             row.axis = .horizontal
             row.spacing = 3
@@ -602,8 +575,8 @@ final class KeyboardViewController: UIInputViewController {
             self?.advanceToNextInputMode()
         }, for: .touchUpInside)
 
-        let numbersButton = design.createButton(title: "123", special: true)
-        numbersButton.addAction(UIAction { [weak self] _ in
+        let numbers = design.createButton(title: "123", special: true)
+        numbers.addAction(UIAction { [weak self] _ in
             self?.activeField = .id
             self?.refreshFields()
             self?.refreshKeyboard()
@@ -622,7 +595,7 @@ final class KeyboardViewController: UIInputViewController {
         }, for: .touchUpInside)
 
         bottom.addArrangedSubview(globe)
-        bottom.addArrangedSubview(numbersButton)
+        bottom.addArrangedSubview(numbers)
         bottom.addArrangedSubview(space)
         bottom.addArrangedSubview(dot)
 
@@ -635,12 +608,8 @@ final class KeyboardViewController: UIInputViewController {
         case "⇧":
             shifted.toggle()
             refreshKeyboard()
-
         case "⌫":
-            if !adminName.isEmpty {
-                adminName.removeLast()
-            }
-
+            if !adminName.isEmpty { adminName.removeLast() }
         default:
             adminName.append(shifted ? key.uppercased() : key)
             shifted = false
