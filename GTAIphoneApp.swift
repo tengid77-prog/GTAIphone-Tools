@@ -8,6 +8,7 @@ struct ToolCommand: Identifiable, Codable, Equatable {
     var text: String
     var category: String
     var adminLevel: Int? = 1
+    var specEnabled: Bool? = false
 }
 
 private enum AppPage: String, CaseIterable {
@@ -93,6 +94,7 @@ struct ContentView: View {
     @State private var commandText = ""
     @State private var commandCategory = "Админ"
     @State private var commandLevel = 1
+    @State private var commandSpecEnabled = false
     @State private var editingID: UUID?
 
     @State private var frameOffset = CGSize.zero
@@ -351,22 +353,30 @@ struct ContentView: View {
                 ForEach(commands.filter {
                     ($0.adminLevel ?? 1) <= adminLevel
                 }) { command in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(command.title)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.white)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(command.title)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
 
-                            Text(command.text)
-                                .font(.system(size: 10))
-                                .foregroundColor(AppColors.muted)
+                                Text(command.text)
+                                    .font(.system(size: 10))
+                                    .foregroundColor(AppColors.muted)
+                            }
+
+                            Spacer()
+
+                            Text(command.category)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundColor(b)
                         }
 
-                        Spacer()
-
-                        Text(command.category)
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(b)
+                        if command.specEnabled == true {
+                            Text("Дополнительно: /sp {id}")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.green)
+                        }
                     }
                     .card(a, b)
                 }
@@ -441,6 +451,17 @@ struct ContentView: View {
                         }
                     }
 
+                    Toggle(
+                        "После команды подготовить /sp {id}",
+                        isOn: $commandSpecEnabled
+                    )
+                    .font(.system(size: 11, weight: .semibold))
+                    .tint(b)
+
+                    Text("После вставки основной команды появится отдельная кнопка для /sp с тем же ID.")
+                        .font(.system(size: 9))
+                        .foregroundColor(AppColors.muted)
+
                     Button {
                         saveCommand()
                     } label: {
@@ -486,12 +507,22 @@ struct ContentView: View {
                             .font(.system(size: 9, weight: .bold))
                             .foregroundColor(b)
 
+                        if command.specEnabled == true {
+                            Label(
+                                "После команды: /sp {id}",
+                                systemImage: "arrow.turn.down.right"
+                            )
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.green)
+                        }
+
                         HStack {
                             Button("Изменить") {
                                 commandTitle = command.title
                                 commandText = command.text
                                 commandCategory = command.category
                                 commandLevel = command.adminLevel ?? 1
+                                commandSpecEnabled = command.specEnabled == true
                                 editingID = command.id
                             }
 
@@ -540,13 +571,15 @@ struct ContentView: View {
             updatedCommands[index].text = cleanText
             updatedCommands[index].category = commandCategory
             updatedCommands[index].adminLevel = commandLevel
+            updatedCommands[index].specEnabled = commandSpecEnabled
         } else {
             updatedCommands.append(
                 ToolCommand(
                     title: cleanTitle,
                     text: cleanText,
                     category: commandCategory,
-                    adminLevel: commandLevel
+                    adminLevel: commandLevel,
+                    specEnabled: commandSpecEnabled
                 )
             )
         }
@@ -561,6 +594,7 @@ struct ContentView: View {
         commandText = ""
         commandCategory = "Админ"
         commandLevel = 1
+        commandSpecEnabled = false
         editingID = nil
     }
 
